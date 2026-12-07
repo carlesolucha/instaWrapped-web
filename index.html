@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.anthropic.com; worker-src 'self' blob:; manifest-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Insta Wrapped</title>
+<meta name="description" content="Tu año en mensajes directos de Instagram, en historias para compartir. Proyecto no oficial.">
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Wrapped">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./stories/stories.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+
+<!-- Idioma de la interfaz y de las historias -->
+<nav class="langs" id="langs" data-i18n-aria="lang.label" aria-label="Idioma">
+  <button type="button" data-lang="es" lang="es">Castellano</button>
+  <button type="button" data-lang="ca" lang="ca">Valencià</button>
+  <button type="button" data-lang="en" lang="en">English</button>
+</nav>
+
+<!-- Pantalla 1: pedir la exportación, abrirla y elegir el periodo -->
+<main id="screen-start" class="screen">
+  <header class="hero">
+    <h1 data-i18n="app.title">Insta Wrapped</h1>
+    <p class="lead" data-i18n="start.lead">Tu año en mensajes directos, en historias para compartir.</p>
+    <p class="fine" data-i18n="start.privacy">Todo se procesa en tu dispositivo: no se sube nada. Proyecto no oficial, sin relación con Instagram ni Meta.</p>
+  </header>
+
+  <section class="sources">
+    <article class="card card-guide" aria-labelledby="guide-title">
+      <h2 id="guide-title" data-i18n="guide.title">1. Pide tus datos a Instagram</h2>
+      <p data-i18n="guide.lead">Instagram no deja leer los mensajes desde fuera: la forma segura es su descarga oficial.</p>
+      <ol class="steps">
+        <li><span data-i18n="guide.step1">Abre el Centro de cuentas.</span>
+          <a class="btn btn-ink btn-small" id="open-dyi" href="https://accountscenter.instagram.com/info_and_permissions/dyi/" target="_blank" rel="noopener noreferrer" data-i18n="guide.open">Abrir Instagram</a></li>
+        <li data-i18n="guide.step2">Entra en «Tu información y permisos» → «Exportar tu información» → «Crear exportación».</li>
+        <li data-i18n="guide.step3">Elige tu cuenta de Instagram y «Exportar al dispositivo».</li>
+        <li data-i18n="guide.step4">En «Personalizar información», deja marcado solo «Mensajes».</li>
+        <li data-i18n="guide.step5">Intervalo de fechas: «Último año» (o «Desde el principio» para poder ver también el año pasado).</li>
+        <li><strong data-i18n="guide.step6">Formato: JSON.</strong> <span data-i18n="guide.step6b">Calidad del contenido multimedia: baja (las fotos no se usan).</span></li>
+        <li data-i18n="guide.step7">Pulsa «Iniciar exportación». Te avisarán por correo: puede tardar de unos minutos a un par de días.</li>
+      </ol>
+      <p class="note" data-i18n="guide.note">Con HTML no se puede leer: si ya la pediste así, pídela otra vez en JSON.</p>
+    </article>
+
+    <article class="card card-drop" id="card-drop" aria-labelledby="drop-title">
+      <h2 id="drop-title" data-i18n="drop.title">2. Abre aquí el ZIP</h2>
+      <p data-i18n="drop.lead">Cuando te llegue el correo, descarga el ZIP (o todos, si viene en varias partes) y elígelo aquí. No hace falta descomprimirlo.</p>
+      <div class="drop" id="drop" tabindex="-1">
+        <p id="drop-text" data-i18n="drop.drop">Arrastra aquí el ZIP de la exportación</p>
+        <button type="button" class="btn btn-ink" id="pick" data-i18n="drop.pick">Elegir archivos</button>
+      </div>
+      <p class="status" id="drop-status" role="status"></p>
+      <button type="button" class="btn btn-line btn-small" id="drop-clear" data-i18n="drop.clear" hidden>Quitar los archivos</button>
+    </article>
+  </section>
+
+  <section class="period" aria-labelledby="period-title">
+    <h2 id="period-title" data-i18n="period.title">¿Qué periodo?</h2>
+    <div class="segmented" role="radiogroup" aria-labelledby="period-title">
+      <label><input type="radio" name="period" value="year" checked><span id="period-year-label">Este año</span></label>
+      <label><input type="radio" name="period" value="prev"><span id="period-prev-label">Año anterior</span></label>
+      <label><input type="radio" name="period" value="last12"><span data-i18n="period.last12">Últimos 12 meses</span></label>
+    </div>
+    <p class="status" id="period-status" role="status"></p>
+  </section>
+
+  <div class="actions">
+    <button type="button" class="btn btn-big" id="run" disabled data-i18n="start.run">Crear mi Wrapped</button>
+    <p class="fine" id="run-hint" data-i18n="start.hint">Elige primero el ZIP de tu exportación.</p>
+  </div>
+</main>
+
+<!-- Pantalla 2: progreso -->
+<main id="screen-progress" class="screen" hidden>
+  <div class="progress-wrap">
+    <h1 data-i18n="progress.title">Leyendo tus mensajes…</h1>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><b id="bar-fill"></b></div>
+    <p class="lead" id="progress-text" role="status"></p>
+  </div>
+</main>
+
+<!-- Pantalla 3: resultado -->
+<main id="screen-result" class="screen" hidden>
+  <header class="result-head">
+    <div>
+      <h1 id="result-title">Tu año en mensajes</h1>
+      <p class="fine" id="result-lead"></p>
+    </div>
+    <div class="result-actions">
+      <button type="button" class="btn btn-play" id="play" data-i18n="player.open">Ver mi Wrapped</button>
+      <button type="button" class="btn" id="save-json" data-i18n="result.save">Guardar cifras</button>
+      <button type="button" class="btn btn-ghost" id="back" data-i18n="result.back">Volver</button>
+    </div>
+  </header>
+
+  <!-- Textos escritos por Claude (opcional): solo con cifras y nombres -->
+  <section class="ai-story" id="ai" aria-labelledby="ai-title">
+    <details id="ai-box">
+      <summary><span id="ai-title" data-i18n="ai.title">Textos escritos por Claude</span> <small id="ai-state">Opcional</small></summary>
+      <div class="ai-body">
+        <p class="fine" data-i18n="ai.lead">Claude puede escribir el titular de la portada, tu perfil del año, una predicción y la despedida. Solo recibe cifras y nombres, nunca tus mensajes.</p>
+        <label class="check"><input type="checkbox" id="ai-anon"><span data-i18n="ai.anon">Enviar nombres inventados (Persona 1, Grupo 1…) en lugar de los reales</span></label>
+        <details class="ai-data" id="ai-data-box">
+          <summary data-i18n="ai.see">Ver exactamente lo que se envía</summary>
+          <pre id="ai-data" tabindex="0"></pre>
+        </details>
+        <div class="ai-options">
+          <div class="card card-api">
+            <h3 data-i18n="ai.apiTitle">Con tu API key</h3>
+            <p class="note" data-i18n="ai.apiLead">Se envía desde tu navegador directamente a Anthropic. La clave no se guarda en ningún sitio.</p>
+            <label class="field"><span data-i18n="ai.key">API key de Anthropic</span><input type="password" id="ai-key" autocomplete="off" spellcheck="false" data-i18n-placeholder="ai.keyPlaceholder" placeholder="sk-ant-…"></label>
+            <div class="row">
+              <button type="button" class="btn btn-ink" id="ai-run" data-i18n="ai.run">Escribir con Claude</button>
+              <button type="button" class="btn btn-line btn-small" id="ai-cancel" data-i18n="share.cancel" hidden>Cancelar</button>
+            </div>
+            <p class="note" id="ai-api-status" role="status"></p>
+            <p class="note" data-i18n="ai.apiCost">Claude Opus 5.5. Suele costar unos céntimos.</p>
+          </div>
+          <div class="card card-paste">
+            <h3 data-i18n="ai.pasteTitle">Sin API key, en claude.ai</h3>
+            <ol class="steps">
+              <li><span data-i18n="ai.paste1">Copia el encargo.</span> <button type="button" class="btn btn-ink btn-small" id="ai-copy" data-i18n="ai.copy">Copiar</button></li>
+              <li><span data-i18n="ai.paste2">Pégalo en un chat nuevo de claude.ai.</span> <a class="btn btn-line btn-small" id="ai-open" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" data-i18n="ai.open">Abrir claude.ai</a></li>
+              <li data-i18n="ai.paste3">Copia la respuesta entera y pégala aquí.</li>
+            </ol>
+            <textarea id="ai-prompt" rows="5" readonly hidden></textarea>
+            <label class="field"><span data-i18n="ai.answer">Respuesta de Claude</span><textarea id="ai-answer" rows="5" spellcheck="false"></textarea></label>
+            <button type="button" class="btn btn-ink" id="ai-use" data-i18n="ai.use">Usar la respuesta</button>
+          </div>
+        </div>
+        <div class="ai-done" id="ai-done" hidden>
+          <p id="ai-done-text" role="status"></p>
+          <div class="row">
+            <button type="button" class="btn btn-play btn-small" id="ai-play" data-i18n="player.open">Ver mi Wrapped</button>
+            <button type="button" class="btn btn-ghost btn-small" id="ai-remove" data-i18n="ai.remove">Quitar los textos de Claude</button>
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- Compartir: revisar qué sale y crear las imágenes o el vídeo -->
+  <section class="share" id="share" aria-labelledby="share-title">
+    <div class="share-main">
+      <div class="share-head">
+        <h2 id="share-title" data-i18n="share.title">Compartir</h2>
+        <p class="fine" data-i18n="share.lead">Las imágenes y el vídeo se crean en tu dispositivo. Antes, revisa qué historias y qué nombres salen.</p>
+      </div>
+      <div class="share-actions">
+        <button type="button" class="btn btn-play" id="share-summary">Compartir el resumen</button>
+        <button type="button" class="btn" id="make-video" data-i18n="share.makeVideo" hidden>Crear vídeo</button>
+      </div>
+      <p class="fine" id="share-hint" data-i18n="share.hint"></p>
+      <!-- Exportar, como en Claude Wrapped: qué se guarda y, para el vídeo, qué pantallas y cuántos segundos -->
+      <div class="out" id="out" role="group" aria-labelledby="out-title">
+        <h3 id="out-title" data-i18n="out.title">Exportar</h3>
+        <label class="check" id="out-video-row" hidden><input type="checkbox" id="out-video" checked><span data-i18n="out.video">Vídeo (MP4, 9:16)</span></label>
+        <p class="fine vid-summary" id="vid-summary" role="status" hidden></p>
+        <details class="vid-cfg" id="vid-cfg" hidden>
+          <summary data-i18n="vid.title">Elegir pantallas y duración</summary>
+          <fieldset class="vid-fields" id="vid-fields">
+            <label class="field"><span data-i18n="vid.total">Duración total (segundos)</span>
+              <span class="row"><input type="number" id="vid-total" min="1" max="600" step="1" inputmode="decimal"><button type="button" class="btn btn-ghost btn-small" id="vid-auto" data-i18n="vid.auto">Automática</button></span></label>
+            <div class="row vid-presets">
+              <button type="button" class="btn btn-ghost btn-small" data-sec="15">15 s</button>
+              <button type="button" class="btn btn-ghost btn-small" data-sec="30">30 s</button>
+              <button type="button" class="btn btn-ghost btn-small" data-sec="60">60 s</button>
+            </div>
+            <p class="fine vid-warn" id="vid-warn" hidden></p>
+            <ol class="vid-list" id="vid-list"></ol>
+            <div class="row">
+              <button type="button" class="btn btn-ghost btn-small" id="vid-even" data-i18n="vid.even">Repartir por igual</button>
+              <button type="button" class="btn btn-small" id="vid-preview" data-i18n="vid.preview">Ver el vídeo</button>
+            </div>
+          </fieldset>
+        </details>
+        <label class="check"><input type="checkbox" id="out-pngs" checked><span data-i18n="out.pngs">Cada historia en imagen (PNG, 1080 × 1920)</span></label>
+        <label class="check"><input type="checkbox" id="out-feed" checked><span data-i18n="out.feed">Resumen para el feed de Instagram (4:5)</span></label>
+        <div class="row">
+          <button type="button" class="btn" id="out-zip" data-i18n="out.zip">Guardar como ZIP</button>
+        </div>
+        <p class="note" data-i18n="out.note"></p>
+      </div>
+      <p class="fine" id="video-note" data-i18n="share.videoNo" hidden></p>
+      <div class="job-slot" id="job-slot">
+      <div class="job" id="job" hidden>
+        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="job-bar"><b id="job-fill"></b></div>
+        <div class="job-row">
+          <p id="job-text" role="status"></p>
+          <button type="button" class="btn btn-ghost btn-small" id="job-cancel" data-i18n="share.cancel">Cancelar</button>
+        </div>
+        <p class="fine" data-i18n="share.keepOpen"></p>
+      </div>
+      <div class="job-done" id="job-done" hidden>
+        <p id="job-done-text" role="status"></p>
+        <div class="row">
+          <button type="button" class="btn btn-play btn-small" id="job-share" data-i18n="share.share">Compartir</button>
+          <button type="button" class="btn btn-small" id="job-download" data-i18n="share.download">Descargar</button>
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <details class="review" id="review">
+      <summary><span data-i18n="review.title">Revisar antes de compartir</span> <small id="review-count"></small></summary>
+      <div class="review-body">
+        <label class="check review-own" id="hide-name-row"><input type="checkbox" id="hide-name"><span data-i18n="review.hideName">Quitar mi nombre de la portada y del resumen</span></label>
+        <div class="review-col">
+          <h3 data-i18n="review.stories">Historias que salen</h3>
+          <p class="fine" data-i18n="review.storiesHint"></p>
+          <ul class="review-stories" id="review-stories"></ul>
+          <button type="button" class="btn btn-ghost btn-small" id="stories-all" data-i18n="review.all">Marcar todas</button>
+        </div>
+        <div class="review-col">
+          <h3 data-i18n="review.names">Nombres de personas y grupos</h3>
+          <p class="fine" data-i18n="review.namesHint"></p>
+          <div class="row" id="names-tools">
+            <button type="button" class="btn btn-small" id="names-anon" data-i18n="review.anonymize">Anonimizar a todos</button>
+            <button type="button" class="btn btn-small" id="names-cover" data-i18n="review.coverAll">Tapar a todos</button>
+            <button type="button" class="btn btn-ghost btn-small" id="names-reset" data-i18n="review.restore">Volver a los nombres reales</button>
+            <button type="button" class="btn btn-ghost btn-small" id="names-unpick" data-i18n="review.unpick" hidden>Desmarcar</button>
+          </div>
+          <ul class="review-names" id="review-names"></ul>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <div id="result" class="result"></div>
+</main>
+
+<!-- Crear vídeo, paso a paso: qué historias, qué nombres y cuánto dura -->
+<dialog class="sheet" id="wizard" aria-labelledby="wizard-title">
+  <div class="sheet-head">
+    <div>
+      <p class="sheet-step" id="wizard-step"></p>
+      <h2 id="wizard-title"></h2>
+    </div>
+    <button type="button" class="player-btn sheet-close" id="wizard-close" data-i18n-aria="player.close" aria-label="Cerrar">✕</button>
+  </div>
+  <div class="sheet-body" id="wizard-body"></div>
+  <div class="sheet-jobs" id="wizard-jobs"></div>
+  <div class="sheet-foot">
+    <button type="button" class="btn btn-ghost" id="wizard-back" data-i18n="wizard.back">Atrás</button>
+    <button type="button" class="btn btn-play" id="wizard-next" data-i18n="wizard.next">Siguiente</button>
+  </div>
+</dialog>
+
+<!-- Compartir una imagen, con las menciones copiadas para pegarlas en Instagram -->
+<dialog class="sheet" id="share-image" aria-labelledby="share-image-title">
+  <div class="sheet-head">
+    <h2 id="share-image-title" data-i18n="mention.title">Compartir imagen</h2>
+    <button type="button" class="player-btn sheet-close" id="share-image-close" data-i18n-aria="player.close" aria-label="Cerrar">✕</button>
+  </div>
+  <div class="sheet-body share-image-body">
+    <div class="share-preview" id="share-image-preview"></div>
+    <div class="mentions" id="mentions"></div>
+  </div>
+  <p class="fine sheet-status" id="share-image-status" role="status"></p>
+  <div class="sheet-foot">
+    <button type="button" class="btn btn-ghost" id="share-image-download" data-i18n="share.download">Descargar</button>
+    <button type="button" class="btn btn-ghost" id="share-image-copy" data-i18n="mention.copy">Copiar menciones</button>
+    <button type="button" class="btn btn-play" id="share-image-go" data-i18n="share.share">Compartir</button>
+  </div>
+</dialog>
+
+<!-- Las historias a pantalla completa -->
+<div class="player" id="player" role="dialog" aria-modal="true" data-i18n-aria="player.label" aria-label="Tu Wrapped" hidden></div>
+
+<p class="error" id="error" role="alert" hidden></p>
+</body>
+</html>
